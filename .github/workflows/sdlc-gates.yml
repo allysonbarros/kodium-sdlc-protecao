@@ -1,0 +1,45 @@
+# Gates determinísticos do SDLC Kodium. Marque "artefatos" e "pr" como checks obrigatórios
+# na proteção da branch main (scripts/proteger-branch.sh faz isso).
+name: sdlc-gates
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  pr:
+    name: pr (demanda, faixa, estágio)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Corpo do PR
+        env:
+          CORPO: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s' "$CORPO" > /tmp/pr-body.md
+          python3 .github/scripts/sdlc_check.py pr /tmp/pr-body.md
+
+  artefatos:
+    name: artefatos (intent, spec, plano)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Valida docs/plans alterados
+        run: python3 .github/scripts/sdlc_check.py alterados "origin/${{ github.base_ref }}"
+
+  segredos:
+    name: segredos (camada além do hook)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
